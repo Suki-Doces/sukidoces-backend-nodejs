@@ -34,6 +34,7 @@ router.get('/mais-vendidos', async (req, res, next) => {
 
     if (maisVendidos.length === 0) {
       const produtos = await prisma.produtos.findMany({
+        where: { ativo: true }, // 🪄 Garantindo ativos mesmo se não houver vendas
         take: 8, orderBy: { id_produto: 'desc' }, include: { categorias: true }
       });
       return res.json(produtos);
@@ -41,7 +42,10 @@ router.get('/mais-vendidos', async (req, res, next) => {
 
     const ids = maisVendidos.map(item => item.id_produto);
     const produtos = await prisma.produtos.findMany({
-      where: { id_produto: { in: ids } },
+      where: { 
+        id_produto: { in: ids },
+        ativo: true // 🪄 CORRETO: Oculta inativos dos mais vendidos
+      },
       include: { categorias: true }
     });
 
@@ -55,30 +59,24 @@ router.get('/mais-vendidos', async (req, res, next) => {
 // Produtos novos
 router.get('/novos', async (req, res, next) => {
   try {
-    // Calcula a data de 7 dias atrás
     const seteDiasAtras = new Date();
     seteDiasAtras.setDate(seteDiasAtras.getDate() - 7);
 
-    // CORREÇÃO 1: "prisma.produtos" em vez de "prisma.produto"
     const novosProdutos = await prisma.produtos.findMany({
       where: {
+        ativo: true, // 🪄 CORRETO: Oculta inativos dos lançamentos
         data_criacao: {
-          gte: seteDiasAtras // Maior ou igual a 7 dias atrás
+          gte: seteDiasAtras
         }
       },
-      // CORREÇÃO 2: Incluir a categoria para o front-end mostrar no card
-      include: {
-        categorias: true
-      },
-      orderBy: {
-        data_criacao: 'desc'
-      },
-      take: 20 // Limite de produtos para não pesar
+      include: { categorias: true },
+      orderBy: { data_criacao: 'desc' },
+      take: 20
     });
 
     res.status(200).json(novosProdutos);
   } catch (error) {
-    console.error(error); // Ajuda a ver o erro no terminal do backend
+    console.error(error); 
     res.status(500).json({ error: 'Erro ao buscar lançamentos' });
   }
 });
@@ -87,12 +85,14 @@ router.get('/novos', async (req, res, next) => {
 router.get('/', async (req, res, next) => {
   try {
     const { categoria, query, filtro, minPreco, maxPreco, page, limit, isAdmin } = req.query;
-    let prismaWhere = {};
+    
+    // 🪄 AQUI A MÁGICA FOI CONSERTADA: Oculta produtos deletados (inativos) da loja principal
+    let prismaWhere = { ativo: true };
 
     if (categoria) prismaWhere.id_categoria = parseInt(categoria, 10);
     if (query) prismaWhere.nome = { contains: query };
 
-    // FILTRO DE FAIXA DE PREÇO (Cumpre o README)
+    // FILTRO DE FAIXA DE PREÇO
     if (minPreco || maxPreco) {
       prismaWhere.preco = {};
       if (minPreco) prismaWhere.preco.gte = parseFloat(minPreco);
@@ -110,7 +110,7 @@ router.get('/', async (req, res, next) => {
     if (filtro === 'menor-preco') queryOptions.orderBy = { preco: 'asc' };
     if (filtro === 'maior-preco') queryOptions.orderBy = { preco: 'desc' };
 
-    // Adiciona paginação se for do admin (controle de estoque)
+    // Adiciona paginação se for do admin
     if (isAdmin) {
       queryOptions.take = limitNum;
       queryOptions.skip = skip;
@@ -141,6 +141,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // GET /produtos/:id — detalhe
+// 🪄 ROTA RESTAURADA! Se ela sumisse, a página de detalhe do produto no Front-end daria erro 404.
 router.get('/:id', async (req, res, next) => {
   try {
     const id = parseInt(req.params.id);
@@ -216,13 +217,26 @@ router.put('/:id', authMiddleware, adminOnly, upload.single('imagem'), async (re
   }
 });
 
+// 🪄 CORRETO: Rota para Inativar (Soft Delete)
 router.delete('/:id', authMiddleware, adminOnly, async (req, res, next) => {
   try {
     const id = parseInt(req.params.id);
-    const produto = await prisma.produtos.findUnique({ where: { id_produto: id } });
-    if (!produto) return res.status(404).json({ mensagem: 'Produto não encontrado' });
-    await prisma.produtos.delete({ where: { id_produto: id } });
-    return res.status(200).json({ mensagem: 'Produto removido com sucesso' });
+    
+    const produto = await prisma.produtos.findUnique({ 
+      where: { id_produto: id } 
+    });
+    
+    if (!produto) {
+      return res.status(404).json({ mensagem: 'Produto não encontrado' });
+    }
+
+    // A MÁGICA ACONTECE AQUI: Em vez de apagar, inativamos o produto
+    await prisma.produtos.update({ 
+      where: { id_produto: id },
+      data: { ativo: false }
+    });
+
+    return res.status(200).json({ mensagem: 'Produto removido do catálogo com sucesso' });
   } catch (error) {
     next(error);
   }

@@ -130,6 +130,10 @@ model produtos {
   preco        Decimal          @db.Decimal(10, 2)
   quantidade   Int?             @default(0)
   imagem       String?          @db.VarChar(255)
+  
+  // 🪄 ADICIONE ESTA LINHA:
+  ativo        Boolean          @default(true) 
+  
   data_criacao DateTime         @default(now()) @db.Timestamp(0)
   estoque      estoque[]
   itens_pedido itens_pedido[]
