@@ -29,7 +29,8 @@ const PORT = process.env.PORT || 3000;
 const origensPermitidas = [
   'http://localhost:4200',        // Angular no seu PC (Desenvolvimento)
   'http://localhost:3000',        // Caso rode algum teste local
-  'https://sukidoces.vercel.app'  // Seu site real na Vercel (Produção)
+  'https://sukidoces.vercel.app', // Seu site real na Vercel (Produção)
+  'https://www.sukidoces.com.br'  // Seu site real no domínio próprio (Produção)
 ];
 
 app.use(cors({
