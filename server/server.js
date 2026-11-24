@@ -30,6 +30,7 @@ const origensPermitidas = [
   'http://localhost:4200',        // Angular no seu PC (Desenvolvimento)
   'http://localhost:3000',        // Caso rode algum teste local
   'https://sukidoces.vercel.app', // Seu site real na Vercel (Produção)
+  'http://sukidoces.com.br',      // Seu site real no domínio próprio (Produção)
   'https://www.sukidoces.com.br'  // Seu site real no domínio próprio (Produção)
 ];
 
